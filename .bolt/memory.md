@@ -8,33 +8,38 @@
 
 ## Brand personality & voice
 
-- Practical, trustworthy industrial tone with "AI-powered" positioning; landing page tells a problem/solution story with feature grid and demo credentials.
+- Practical, trustworthy industrial tone with "AI-powered" positioning; landing page tells a problem/solution story.
 - Copy is honest about being a local demo (sessions are local-only).
 
 ## Visual design & UX direction
 
 - Zero-build static SPA: `index.html` (marketing) → `app.html` (workspace); `css/base.css` (design system) + `css/app.css` (workspace), breakpoints 1080/980/860/680/560px.
 - Hash-based routing (`js/app.js`) with role-specific sidebar, notification bell/popover, boot overlay, request-detail timeline (Open → Responded → Quoted → Fulfilled).
-- Polish implemented: staggered fade/slide entrance animations on page transitions, landing cards, and search-result cards; hover lift + deeper shadow on interactive cards; animated scale/fade notification popover; three-dot AI typing indicator; print-friendly "Save as PDF" sourcing-request view via browser Print dialog; global `prefers-reduced-motion` respect.
-- Responsive: AI chat height relaxes on tablet/mobile; hero metrics 2×2 grid + full-width hero buttons on small phones; tightened padding; secondary titles hidden on tiny screens; demo credential buttons stack vertically.
-- AI-reply animation timing slightly extended so the typing indicator reads naturally in demos.
+- Polish: staggered fade/slide entrances, hover lift + deeper shadow, animated popover, three-dot AI typing indicator, print-friendly "Save as PDF" view, global `prefers-reduced-motion` respect.
+- Landing page now uses two interactive showcase templates (recent work):
+  - **Rotating roadmap** ("One search bar across the city's spare-part network"): 5 clickable milestone nodes on a horizontal rail with filling track lines; detail panel with step counter (01/05), colored category tag, real-time progress bar; auto-rotates ~5s, but only while on-screen (IntersectionObserver-style visibility gating); manual controls (node click, Prev/Next, Pause/Resume). Demo-data notice + CTAs moved above it.
+  - **Card deck** ("What is actually built in this MVP"): six playing-card-style feature cards with icon "suit" badge, corner pips, category footer, color-coded suits (blue/green/amber/red); fanned staggered entrance, tilted hover lift; Prev/Next + animated dots; 3/2/1 cards per page at desktop/tablet/phone, recalculated on resize.
+- Responsive: AI chat height relaxes on smaller screens; hero metrics 2×2 grid on small phones; demo credential buttons stack vertically.
+- All new landing templates respect `prefers-reduced-motion`; pacing/labels/per-page counts designed as one-line tweaks.
 
 ## Decisions, constraints & rationale
 
-- Do not rebuild app code; preserve existing demo credentials, seed data, and business logic; no paid APIs or runtime dependencies. Work delivered in small verified batches with syntax checks after each. User instruction: no further code changes until preview works (now resolved).
-- Vanilla JS with `window.SL` global namespace; script load order: seed data → store → AI → UI helpers → five view files → app shell. No framework/npm/bundler.
-- Persistence: `js/lib/store.js` simulates a database in localStorage (tables: accounts with SHA-256-hashed passwords, suppliers, inventory, requests, enquiries, notifications, search_logs); seeds Nagpur supplier/inventory demo data on first run. Intentionally not Supabase.
-- "AI" is deterministic on-device matching in `js/lib/ai.js` (parses category, model code, dimensions, brand, quantity, urgency; scores inventory; Exact vs Alternative with reasons/cautions). No external API; keep offline/deterministic.
-- Refresh-on-focus sync: workspace re-renders when the tab regains focus; skipped while a form field is focused or a dialog is open.
-- Demo-only role switching: sidebar "Demo tools" section with one-click Factory/Supplier/Admin switches, labelled "DEMO ONLY".
-- Print/PDF: dedicated letterhead-style print document (buyer details, priority, timeline status, supplier quotes) triggered from request-detail; screen rendering untouched; one print host element in `app.html`.
-- **Preview fix (done):** app had no package.json/build step, so Bolt preview showed "No preview available." Added a minimal package.json defining a dev command using Vite as a pure static file server (multi-page: `index.html` at root, `app.html` at `/app.html`), plus Vite config; installed locally as dev-only. Test build verified both pages/assets resolve. App code untouched; Vite serves files as-is.
-- Verify via code tracing only — visual click-through not possible in this environment; live visual verification pending user confirmation.
-- Preserve authentication structure and hashed-password storage in store.js; no plaintext secrets in code or memory.
+- Do not rebuild app code; preserve existing demo credentials, seed data, and business logic; no runtime dependencies or paid APIs. Work in small verified batches.
+- Vanilla JS with `window.SL` global namespace; script load order: seed data → store → AI → UI helpers → five view files → app shell. No framework/npm/bundler at runtime.
+- Persistence: `js/lib/store.js` simulates a database in localStorage (accounts with SHA-256-hashed passwords, suppliers, inventory, requests, enquiries, notifications, search_logs); seeds Nagpur demo data on first run. Intentionally not Supabase.
+- "AI" is deterministic on-device matching in `js/lib/ai.js` (parses category, model code, dimensions, brand, quantity, urgency; scores inventory; Exact vs Alternative with reasons/cautions). Keep offline/deterministic.
+- Refresh-on-focus sync: workspace re-renders on tab focus; skipped while a form field is focused or a dialog is open.
+- Demo-only role switching: sidebar "Demo tools" section, labelled "DEMO ONLY".
+- Print/PDF: letterhead-style print document via one print host element in `app.html`; screen rendering untouched.
+- Preview fix (done): added minimal package.json + Vite config using Vite purely as a static file server (multi-page: root `index.html`, `/app.html`); Vite is dev-only tooling so the Bolt preview panel has a startable server. App code untouched. `package-lock.json` exists as a side effect.
+- Before replacing landing-section markup, check that shared style classes aren't used elsewhere (verified for the roadmap work).
+- Keep app workspace isolated from landing-page experiments; verify new landing scripts don't reach into app code.
+- Preserve authentication structure and hashed-password storage; no plaintext secrets in code or memory.
 
 ## Open questions & assumptions
 
-- Awaiting user visual confirmation of: preview panel now serving correctly, entrance/hover animations, popover animation, typing indicator, demo-tools switching, print/PDF output quality, small-screen layouts.
-- Assumption: localStorage-only remains fine for the hackathon; refresh-on-focus sync works within one browser profile only (intentional).
-- Assumption: existing breakpoints are intentional; responsive fixes are incremental, not structural.
-- Vite introduced as dev-only tooling for the preview; confirm user is comfortable with it (previously stated "no dependencies" — rationale: preview panel requires a startable server definition). `package-lock.json` now exists as a side effect of installing Vite; earlier note about deleting a stray lockfile is superseded.
+- Awaiting user visual confirmation of: preview serving correctly, the new roadmap rotation/pacing/labels, card deck pagination (cards per page), plus earlier items (animations, popover, typing indicator, demo-tools switching, print/PDF quality, small-screen layouts).
+- User may want different rotation pacing, step labels, or cards-per-page — flagged as one-line tweaks.
+- Assumption: localStorage-only remains fine for the hackathon; refresh-on-focus sync is single-browser-profile by design.
+- Assumption: existing breakpoints are intentional; responsive changes are incremental.
+- Confirm user is comfortable with Vite as dev-only tooling (rationale: preview panel requires a startable server definition).
