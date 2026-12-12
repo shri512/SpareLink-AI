@@ -176,3 +176,23 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   .cta-band { padding: 2rem; }
   .site-header .wrap { height: 60px; }
 }
+@media (max-width: 560px) {
+  .hero .wrap { padding: 2.4rem 0; }
+  .hero-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .hero-cta .btn { width: 100%; }
+  .cta-band { padding: 1.5rem; }
+  .auth-card { padding: 1.4rem; }
+}
+
+/* ---------- entrance animations & hover polish ---------- */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.hero .wrap > div, .hero-card { animation: fadeUp .55s ease both; }
+.hero-card { animation-delay: .1s; }
+.grid-3 > .card { animation: fadeUp .45s ease both; }
+.grid-3 > .card:nth-child(2) { animation-delay: .06s; }
+.grid-3 > .card:nth-child(3) { animation-delay: .12s; }
+.feature-card, .problem-card { transition: box-shadow .2s ease, transform .2s ease; }
+.feature-card:hover, .problem-card:hover { box-shadow: var(--shadow-md); transform: translateY(-3px); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

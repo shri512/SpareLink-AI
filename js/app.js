@@ -92,6 +92,13 @@ window.SL.state = {
       + '  <aside class="sidebar" id="sidebar">'
       + '    <a class="brand" href="#/dashboard"><span class="brand-mark" aria-hidden="true">S</span><span>SpareLink AI<small>' + (s.role === 'supplier' ? 'supplier desk' : s.role === 'admin' ? 'network admin' : 'plant sourcing') + '</small></span></a>'
       + navHtml
+      + '    <div class="side-demo">'
+      + '      <div class="side-label">Demo tools <span class="demo-tag">DEMO ONLY</span></div>'
+      + ['factory', 'supplier', 'admin'].filter((r2) => r2 !== s.role).map((r2) => {
+          const lbl = r2 === 'factory' ? 'Factory view' : r2 === 'supplier' ? 'Supplier view' : 'Admin view';
+          return '<button class="side-link" type="button" data-switch-role="' + r2 + '"><span class="ico" aria-hidden="true">\u2194</span><span>' + lbl + '</span></button>';
+        }).join('')
+      + '    </div>'
       + '    <div class="side-foot">'
       + '      <div class="side-user"><span class="avatar">' + ui().esc(ui().initials(s.name)) + '</span>'
       + '        <div style="min-width:0"><b>' + ui().esc(s.name) + '</b><span>' + ui().esc(s.org_name) + '</span></div></div>'
@@ -188,6 +195,20 @@ window.SL.state = {
     });
     const logout = document.getElementById('logout-btn');
     if (logout) logout.addEventListener('click', signOut);
+    document.querySelectorAll('[data-switch-role]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const target = b.getAttribute('data-switch-role');
+        const email = target + '@demo.in';
+        const acc = (db().getCache().accounts || []).find((a) => String(a.email || '').toLowerCase() === email);
+        if (!acc) { ui().toast('Demo ' + target + ' account not found yet.', 'err'); return; }
+        db().setSession({ accountId: acc.id, email: acc.email, role: acc.role, name: acc.name, org_name: acc.org_name, supplier_id: acc.supplier_id || '', at: Date.now() });
+        window.SL.state.results = null;
+        window.SL.state.parsed = null;
+        ui().toast('Switched to ' + (acc.org_name || target) + ' (demo only).', 'ok');
+        location.hash = '#/dashboard';
+        render();
+      });
+    });
     const menu = document.getElementById('menu-btn');
     const side = document.getElementById('sidebar');
     if (menu && side) menu.addEventListener('click', () => side.classList.toggle('is-open'));
@@ -265,6 +286,15 @@ window.SL.state = {
     try {
       // register routing before the (possibly slow) first load so deep links work
       window.addEventListener('hashchange', render);
+      // same-browser sync: pick up supplier responses when the user returns to this tab.
+      // skipped while a modal is open or a form field has focus, so typing is never interrupted.
+      window.addEventListener('focus', () => {
+        if (!session()) return;
+        if (document.querySelector('#sl-modal.is-on')) return;
+        const ae = document.activeElement;
+        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
+        render();
+      });
       await db().list('suppliers');
       await db().list('inventory');
       await db().list('accounts');

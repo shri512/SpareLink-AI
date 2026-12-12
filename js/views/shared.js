@@ -211,6 +211,7 @@ window.SL.views.requestDetail = (function () {
       + '<div class="page-head"><div><h2>' + ui().esc(r.part_name) + '</h2>'
       + '<p>' + ui().esc(r.buyer_org) + ' · raised ' + ui().timeAgo(r.created_at) + ' · ' + ui().esc(r.needed_by || '') + '</p></div>'
       + '<div class="btn-row"><a class="btn btn-ghost btn-sm" href="#/requests">← All requests</a>'
+      + '<button class="btn btn-ghost btn-sm" id="rd-print" type="button">Save as PDF</button>'
       + (s.role === 'factory' && r.status !== 'fulfilled' && r.status !== 'closed' ? '<button class="btn btn-sm" id="rd-fulfil" type="button">Mark fulfilled</button>' : '')
       + '</div></div>'
 
@@ -272,6 +273,47 @@ window.SL.views.requestDetail = (function () {
 
   function mount(root) {
     const id = (location.hash || '').split('/')[2];
+    const printBtn = root.querySelector('#rd-print');
+    if (printBtn) printBtn.addEventListener('click', () => {
+      const r = db().requests().find((x) => x.id === id);
+      if (!r) return;
+      const enqs = db().enquiries().filter((e) => e.request_id === id);
+      const sup = db().supplierById(r.target_supplier_id) || {};
+      const host = document.getElementById('sl-print');
+      if (!host) return;
+      host.innerHTML = '<div class="pr-sheet">'
+        + '<div class="pr-head"><div><h1>' + ui().esc(r.part_name) + '</h1>'
+        + '<div class="pr-meta">Sourcing request ' + ui().esc(r.id) + ' \u00b7 raised ' + new Date(r.created_at).toLocaleString('en-IN') + '</div></div>'
+        + '<div class="pr-brand">SpareLink AI<br><span class="pr-meta">Nagpur industrial network (demo)</span></div></div>'
+        + '<div class="pr-grid">'
+        + '<div class="pr-row"><span>Buyer</span><b>' + ui().esc(r.buyer_org) + '</b></div>'
+        + '<div class="pr-row"><span>Contact</span><b>' + ui().esc(r.buyer_contact || '\u2014') + '</b></div>'
+        + '<div class="pr-row"><span>Part reference</span><b>' + ui().esc(r.part_ref || '\u2014') + '</b></div>'
+        + '<div class="pr-row"><span>Quantity</span><b>' + ui().nf(r.quantity) + ' ' + ui().esc(r.unit || 'pcs') + '</b></div>'
+        + '<div class="pr-row"><span>Priority</span><b>' + ui().esc(r.priority || 'standard') + '</b></div>'
+        + '<div class="pr-row"><span>Needed by</span><b>' + ui().esc(r.needed_by || '\u2014') + '</b></div>'
+        + '<div class="pr-row"><span>Status</span><b>' + ui().esc(r.status || '\u2014') + '</b></div>'
+        + '<div class="pr-row"><span>Target supplier</span><b>' + ui().esc(sup.name || 'Broadcast to network') + '</b></div>'
+        + '</div>'
+        + (r.notes ? '<div class="pr-section">Buyer message</div><div class="pr-notes">' + ui().esc(r.notes) + '</div>' : '')
+        + '<div class="pr-section">Supplier responses (' + enqs.length + ')</div>'
+        + (enqs.length ? enqs.map((e) => {
+            const s2 = db().supplierById(e.supplier_id) || {};
+            return '<div class="pr-response"><b>' + ui().esc(s2.name || 'Supplier') + '</b> \u00b7 ' + ui().esc(s2.area || '')
+              + ' \u00b7 status: ' + ui().esc(e.status)
+              + (e.quote_amount ? '<br><span class="pr-quote">Quote: \u20b9' + ui().nf(e.quote_amount) + '</span>' + (e.quote_note ? ' \u2014 ' + ui().esc(e.quote_note) : '') : '<br>No quote yet')
+              + '</div>';
+          }).join('') : '<div class="pr-response">No supplier responses recorded yet.</div>')
+        + '<div class="pr-foot">Simulated demo data \u2014 SpareLink AI hackathon prototype. Inventory shown is not live verified stock.</div>'
+        + '</div>';
+      document.body.classList.add('print-mode');
+      const cleanup = () => {
+        document.body.classList.remove('print-mode');
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+      window.print();
+    });
     const fulfil = root.querySelector('#rd-fulfil');
     if (fulfil) fulfil.addEventListener('click', async () => {
       try {
@@ -327,13 +369,13 @@ window.SL.views.assistant = (function () {
       + '<div class="page-head"><div><h2>AI sourcing assistant</h2><p>Understands part requirements, explains matches, recommends next steps</p></div>'
       + '<div class="btn-row"><a class="btn btn-ghost btn-sm" href="#/search">⌕ New search</a></div></div>'
       + '<div class="split">'
-      + '  <div class="panel" style="display:flex;flex-direction:column;min-height:520px">'
+      + '  <div class="panel chat-panel">'
       + '    <div class="panel-head"><h3>Conversation</h3><span class="chip chip-green">on-device engine</span></div>'
-      + '    <div id="chat" style="flex:1;padding:1.1rem;display:grid;gap:.7rem;align-content:start;max-height:520px;overflow-y:auto;background:var(--surface-2)">'
+      + '    <div id="chat" class="chat-scroll">'
       + local.thread.map((m) => ''
-        + '<div style="display:flex;gap:.55rem;' + (m.role === 'user' ? 'flex-direction:row-reverse' : '') + '">'
-        + '  <span class="avatar" style="' + (m.role === 'user' ? 'background:var(--ink)' : '') + '">' + (m.role === 'user' ? 'You' : 'AI') + '</span>'
-        + '  <div style="max-width:78%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:.65rem .8rem;font-size:.87rem;line-height:1.5">' + m.text + '</div>'
+        + '<div class="chat-msg' + (m.role === 'user' ? ' user' : '') + '">'
+        + '  <span class="avatar"' + (m.role === 'user' ? ' style="background:var(--ink)"' : '') + '>' + (m.role === 'user' ? 'You' : 'AI') + '</span>'
+        + '  <div class="chat-bubble">' + m.text + '</div>'
         + '</div>').join('')
       + '    </div>'
       + '    <div style="padding:.8rem;border-top:1px solid var(--line)">'
@@ -440,11 +482,9 @@ window.SL.views.assistant = (function () {
     function push(role, html) {
       local.thread.push({ role: role, text: html });
       const wrap = document.createElement('div');
-      wrap.style.display = 'flex';
-      wrap.style.gap = '.55rem';
-      if (role === 'user') wrap.style.flexDirection = 'row-reverse';
-      wrap.innerHTML = '<span class="avatar" style="' + (role === 'user' ? 'background:var(--ink)' : '') + '">' + (role === 'user' ? 'You' : 'AI') + '</span>'
-        + '<div style="max-width:78%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:.65rem .8rem;font-size:.87rem;line-height:1.5">' + html + '</div>';
+      wrap.className = 'chat-msg' + (role === 'user' ? ' user' : '');
+      wrap.innerHTML = '<span class="avatar"' + (role === 'user' ? ' style="background:var(--ink)"' : '') + '>' + (role === 'user' ? 'You' : 'AI') + '</span>'
+        + '<div class="chat-bubble">' + html + '</div>';
       chat.appendChild(wrap);
       chat.scrollTop = chat.scrollHeight;
     }
@@ -453,7 +493,14 @@ window.SL.views.assistant = (function () {
       if (!text.trim()) return;
       push('user', ui().esc(text));
       input.value = '';
+      const tip = document.createElement('div');
+      tip.className = 'chat-msg';
+      tip.setAttribute('aria-label', 'Assistant is typing');
+      tip.innerHTML = '<span class="avatar">AI</span><div class="chat-bubble chat-typing"><i></i><i></i><i></i></div>';
+      chat.appendChild(tip);
+      chat.scrollTop = chat.scrollHeight;
       setTimeout(() => {
+        tip.remove();
         push('ai', reply(text));
         // if the answer changed results, refresh the sidebar numbers next paint
         const aside = root.querySelectorAll('.kv b');
@@ -461,7 +508,7 @@ window.SL.views.assistant = (function () {
           const kv = Array.from(root.querySelectorAll('.kv')).find((k) => k.textContent.indexOf('Exact / alt') > -1);
           if (kv) kv.querySelector('b').textContent = window.SL.state.results.exact.length + ' / ' + window.SL.state.results.alternatives.length;
         }
-      }, 260);
+      }, 620);
     }
 
     send.addEventListener('click', () => ask(input.value));
